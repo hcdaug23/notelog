@@ -4,6 +4,9 @@ A fast, timestamped note logger for the terminal and the browser. Type a line, p
 
 Notes are plain Markdown files. Everything runs locally with no network access.
 
+<img width="1232" height="374" alt="cli ss" src="https://github.com/user-attachments/assets/48addff6-7214-4af1-9565-f41e4879ef08" />
+Notelog CLI
+
 ## Features
 
 - Timestamped, numbered entries from a single prompt
@@ -14,6 +17,9 @@ Notes are plain Markdown files. Everything runs locally with no network access.
 - Optional browser interface: add notes, toggle flags, edit the title, search, and download PDF / HTML / Markdown
 - Each write is appended and closed immediately, so a crash or closed terminal doesn't lose entries
 - Reads logs from the earlier `radiolog.py` format
+
+<img width="2854" height="1352" alt="notelog web screenshot" src="https://github.com/user-attachments/assets/f366bb78-91ea-4b77-91e3-c1314b1ed165" />
+Notelog web client
 
 ## Install
 
@@ -145,6 +151,10 @@ tags: [area/dispatch]
 ```
 
 You can edit notes in any editor. Exports include only timestamped entries and `##` headings; other lines are ignored. Indented lines under an entry are treated as a continuation of it. Unknown frontmatter keys are preserved.
+
+I personally prefer Obsidian, this is what an exported MD file looks like in there, or you can do some tricks to write directly into your Obsidian Vault:
+<img width="1996" height="1510" alt="obsidian ss notelog" src="https://github.com/user-attachments/assets/94636d19-67a9-47f2-9947-574218e85ec4" />
+
 
 ## Exports
 
