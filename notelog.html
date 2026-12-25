@@ -1,0 +1,1456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notes</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --text: #e6e9ef; --dim: #8891a0;
+    --border: #262b33; --critical: #ff4d4f; --critical-bg: #3a1214;
+    --flag: #f5b942; --flag-bg: #33280a; --section: #4fa8ff; --accent: #4fa8ff; --ok: #4cc38a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text);
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  header { padding: 1rem 1.25rem 0.5rem; }
+  .field {
+    display: block; width: 100%; background: transparent; color: var(--text);
+    border: 1px solid transparent; border-radius: 6px; padding: 0.15rem 0.4rem; font-family: inherit;
+  }
+  .field:hover, .field:focus { border-color: var(--border); outline: none; }
+  #title { font-size: 1.5rem; font-weight: 700; }
+  #subtitle { font-size: 1rem; color: var(--dim); }
+  #counts { color: var(--dim); font-size: 0.78rem; padding: 0.2rem 0.4rem 0; }
+  .toolbar {
+    display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;
+    padding: 0.6rem 1.25rem; border-bottom: 1px solid var(--border);
+  }
+  .grow { flex: 1; min-width: 160px; }
+  input.box {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem; font-family: inherit;
+  }
+  input.box:focus { outline: none; border-color: var(--accent); }
+  button {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 0.45rem 0.8rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; font-family: inherit;
+  }
+  button:hover { border-color: var(--dim); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.active { border-color: var(--accent); color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+  button.danger { color: var(--critical); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 0.25rem; }
+  #savestate {
+    display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--dim);
+    background: transparent; border-color: transparent; padding: 0.3rem 0.5rem;
+  }
+  #savestate::before { content: ""; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dim); flex: none; }
+  #savestate.ok::before { background: var(--ok); }
+  #savestate.warn::before { background: var(--flag); }
+  #savestate.bad::before { background: var(--critical); }
+  #savestate.clickable { cursor: pointer; border-color: var(--border); }
+  main { flex: 1; overflow-y: auto; padding: 1rem 1.25rem; }
+  .entry {
+    display: flex; gap: 0.6rem; align-items: baseline;
+    border: 1px solid var(--border); border-left-width: 4px; border-radius: 6px;
+    padding: 0.5rem 0.8rem; margin-bottom: 0.4rem; background: var(--panel);
+    font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; line-height: 1.4;
+  }
+  .entry.critical { border-left-color: var(--critical); background: var(--critical-bg); }
+  .entry.flag { border-left-color: var(--flag); background: var(--flag-bg); }
+  .entry.section {
+    border-color: transparent; border-left-color: var(--section); background: transparent;
+    color: var(--section); font-weight: 700; font-size: 1rem; margin-top: 1rem; display: block;
+  }
+  .num { color: var(--dim); min-width: 2.6rem; text-align: right; }
+  .ts { color: var(--dim); white-space: nowrap; }
+  .text { flex: 1; word-break: break-word; }
+  .tagpill {
+    display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.1rem 0.4rem;
+    border-radius: 4px; margin-right: 0.5rem; vertical-align: middle;
+  }
+  .critical .tagpill { background: var(--critical); color: #fff; }
+  .flag .tagpill { background: var(--flag); color: #221a02; }
+  .acts { display: flex; gap: 0.25rem; opacity: 0; transition: opacity 0.1s; }
+  .entry:hover .acts, .entry:focus-within .acts { opacity: 1; }
+  @media (hover: none) { .acts { opacity: 1; } }
+  .acts button { padding: 0.15rem 0.5rem; font-size: 0.75rem; }
+  .acts button.on[data-tag="FLAG"] { border-color: var(--flag); color: var(--flag); }
+  .acts button.on[data-tag="CRITICAL"] { border-color: var(--critical); color: var(--critical); }
+  #empty { color: var(--dim); padding: 2rem 0; text-align: center; }
+  footer { display: flex; gap: 0.5rem; align-items: center; padding: 0.75rem 1.25rem; border-top: 1px solid var(--border); background: var(--bg); }
+  #clock { color: var(--dim); font-family: ui-monospace, Consolas, monospace; font-size: 0.85rem; min-width: 4.8rem; text-align: right; }
+
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.65); z-index: 50;
+    display: flex; align-items: flex-start; justify-content: center; padding: 5vh 1rem; overflow-y: auto;
+  }
+  #choice { z-index: 70; align-items: center; }
+  #help { z-index: 60; }
+  .dialog {
+    width: min(680px, 100%); background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1rem 1.25rem 1.25rem;
+  }
+  .dialog.small { width: min(460px, 100%); }
+  .dialog h2 { font-size: 1.15rem; margin: 0; }
+  .dialog h3 {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim);
+    margin: 1.25rem 0 0.5rem;
+  }
+  .dlg-head { display: flex; justify-content: space-between; align-items: center; }
+  .form { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; }
+  .row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.85rem; color: var(--dim); margin-top: 1.25rem; }
+  .stored { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+    border: 1px solid var(--border); border-radius: 6px; padding: 0.5rem 0.75rem; margin-bottom: 0.4rem; background: var(--panel); }
+  .stored .name { font-weight: 600; }
+  .stored .sub { color: var(--dim); font-size: 0.78rem; margin-top: 0.15rem; }
+  .stored.current { border-color: var(--accent); }
+  .none { color: var(--dim); font-size: 0.85rem; }
+  .help-grid { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 1rem; font-size: 0.85rem; margin: 0.5rem 0; }
+  .help-grid code { font-family: ui-monospace, Consolas, monospace; color: var(--accent); }
+  .dialog p { color: var(--dim); font-size: 0.9rem; line-height: 1.45; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); z-index: 80;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 0.5rem 0.9rem; font-size: 0.85rem; max-width: 90vw; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  }
+  #toast.ok { border-color: var(--ok); }
+  #toast.bad { border-color: var(--critical); }
+
+  @media print {
+    html, body { height: auto; }
+    body { background: #fff; color: #000; display: block; }
+    .toolbar, footer, .acts, .backdrop, #toast, #counts { display: none !important; }
+    main { overflow: visible; padding: 0; }
+    .field { border: none; color: #000; }
+    .entry { background: #fff; border-color: #ccc; color: #000; }
+    .entry.critical { background: #fde8e8; }
+    .entry.flag { background: #fff4d6; }
+    .num, .ts { color: #555; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <input class="field" id="title" type="text" placeholder="Title" spellcheck="false" aria-label="Note title">
+    <input class="field" id="subtitle" type="text" placeholder="Subtitle (optional)" spellcheck="false" aria-label="Note subtitle">
+    <div id="counts"></div>
+  </header>
+  <div class="toolbar">
+    <input class="box grow" type="text" id="search" placeholder="Search..." aria-label="Search entries">
+    <button id="btn-all" class="active">All</button>
+    <button id="btn-critical">Critical</button>
+    <button id="btn-flag">Flagged</button>
+    <span class="sep"></span>
+    <button id="btn-save" class="primary">Save</button>
+    <button id="savestate" type="button" role="status" aria-live="polite"></button>
+    <span class="sep"></span>
+    <button id="x-pdf">PDF</button>
+    <button id="x-html">HTML</button>
+    <button id="x-md">Markdown</button>
+    <span class="sep"></span>
+    <button id="btn-notes">Notes</button>
+    <button id="btn-help" aria-label="Help">?</button>
+  </div>
+  <main id="list"></main>
+  <footer>
+    <input class="box grow" type="text" id="compose" autocomplete="off" autofocus spellcheck="false"
+           placeholder="Type a note, then Enter  (Shift+Enter = flag, Ctrl+Enter = critical, / for commands)">
+    <span id="clock" aria-hidden="true"></span>
+    <button id="b-add">Add</button>
+    <button id="b-flag">Flag</button>
+    <button id="b-crit">Critical</button>
+    <button id="b-sec">Section</button>
+  </footer>
+
+  <div class="backdrop" id="modal" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-title">
+      <div class="dlg-head">
+        <h2 id="dlg-title">Notes</h2>
+        <button id="dlg-close">Close</button>
+      </div>
+
+      <h3>New note</h3>
+      <div class="form">
+        <input class="box" id="n-title" type="text" placeholder="Title" autocomplete="off">
+        <input class="box" id="n-subtitle" type="text" placeholder="Subtitle (optional)" autocomplete="off">
+        <input class="box" id="n-tags" type="text" placeholder="Tags, comma separated (optional)" autocomplete="off">
+      </div>
+      <div class="row">
+        <button class="primary" id="n-create-file">Create and choose save location...</button>
+        <button id="n-create-local">Create without a file</button>
+      </div>
+
+      <h3>Open</h3>
+      <div class="row">
+        <button id="o-file">Open a note file...</button>
+        <input type="file" id="o-fallback" accept=".md,.markdown,.txt" hidden>
+      </div>
+
+      <h3>Saved in this browser</h3>
+      <div id="stored"></div>
+
+      <div id="sec-current" hidden>
+        <h3>Current note</h3>
+        <div class="row">
+          <button id="c-saveas">Save as...</button>
+          <button id="c-reconnect">Reconnect file</button>
+          <button id="c-remove" class="danger">Remove from browser storage</button>
+        </div>
+      </div>
+
+      <label class="check"><input type="checkbox" id="s-warn"> Warn before closing when changes aren't saved to a file</label>
+    </div>
+  </div>
+
+  <div class="backdrop" id="help" hidden>
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="dlg-head"><h2 id="help-title">Shortcuts and commands</h2><button id="help-close">Close</button></div>
+      <h3>Entry box</h3>
+      <div class="help-grid">
+        <code>Enter</code><span>Add a normal entry</span>
+        <code>Shift+Enter</code><span>Add a flagged entry</span>
+        <code>Ctrl+Enter</code><span>Add a critical entry</span>
+        <code>//text</code><span>Log text that starts with a slash</span>
+      </div>
+      <h3>Commands</h3>
+      <div class="help-grid">
+        <code>/flag text</code><span>New flagged entry</span>
+        <code>/crit text</code><span>New critical entry</span>
+        <code>/mark 4 9 [crit|flag|none]</code><span>Change entries after the fact. Marking an entry that already has that mark makes it normal. Default is critical.</span>
+        <code>/rcrit 4</code><span>Shortcut for /mark 4 crit</span>
+        <code>/rflag 4</code><span>Shortcut for /mark 4 flag</span>
+        <code>/section name</code><span>Start a new section</span>
+        <code>/title text</code><span>Change the title</span>
+        <code>/subtitle text</code><span>Change the subtitle (no text clears it)</span>
+        <code>/save</code><span>Save to the linked file (or choose one)</span>
+        <code>/pdf /html /md</code><span>Export</span>
+        <code>/notes</code><span>Open the notes dialog</span>
+      </div>
+      <p>Entry numbers are positions in the note. Hover an entry to flag it or mark it critical.</p>
+    </div>
+  </div>
+
+  <div class="backdrop" id="choice" hidden>
+    <div class="dialog small" role="alertdialog" aria-modal="true" aria-labelledby="ch-title">
+      <h2 id="ch-title"></h2>
+      <p id="ch-body"></p>
+      <div class="row" id="ch-buttons"></div>
+    </div>
+  </div>
+
+  <div id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+
+/* ======================================================================
+   Note model: Markdown text is the source of truth (same format as notelog.py)
+   ====================================================================== */
+//#region model
+const TS_PAT = "\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}";
+const ENTRY_RE = new RegExp("^-\\s+`(" + TS_PAT + ")`\\s+(?:\\*\\*(FLAG|CRITICAL)\\*\\*\\s+)?(.*)$");
+const SECTION_RE = /^##\s+(.+?)\s*$/;
+const LEGACY_RE = new RegExp("^\\[(" + TS_PAT + ")\\]\\s*(?:\\[([A-Z]+)\\]\\s*)?(.*)$");
+const FM_RE = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
+
+function pad(n) { return String(n).padStart(2, "0"); }
+function nowStamp(d) {
+  d = d || new Date();
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+    pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+function isoNow(d) { return nowStamp(d).replace(" ", "T"); }
+
+function cleanLine(s, limit) {
+  if (typeof s !== "string") return "";
+  s = s.split(/\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]/).join(" ").trim();
+  return limit ? s.slice(0, limit) : s;
+}
+function safeFilename(name) {
+  return String(name).replace(/[<>:"\/\\|?*\x00-\x1f]/g, "").trim().replace(/^\.+|\.+$/g, "").slice(0, 80);
+}
+function stem(name) { return String(name || "").replace(/\.[^.]+$/, ""); }
+function normalizeText(t) { return String(t).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"); }
+
+function splitFrontmatter(text) {
+  const m = FM_RE.exec(text);
+  if (m) return { fm: m[1].split(/\r?\n/), body: text.slice(m[0].length) };
+  return { fm: null, body: text };
+}
+function decodeValue(raw) {
+  raw = raw.trim();
+  if (raw.startsWith('"')) { try { return JSON.parse(raw); } catch (e) { /* fall through */ } }
+  if (raw.length >= 2 && raw[0] === "'" && raw[raw.length - 1] === "'") return raw.slice(1, -1).replace(/''/g, "'");
+  return raw.replace(/^"+|"+$/g, "");
+}
+function getMeta(fm, key) {
+  if (!fm) return "";
+  for (const ln of fm) if (ln.startsWith(key + ":")) return decodeValue(ln.slice(key.length + 1));
+  return "";
+}
+function setMeta(fm, key, value) {
+  const lines = (fm || []).slice();
+  const nv = value ? key + ": " + JSON.stringify(value) : null;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].startsWith(key + ":")) {
+      if (nv === null) lines.splice(i, 1); else lines[i] = nv;
+      return lines;
+    }
+  }
+  if (nv !== null) { if (key === "title") lines.unshift(nv); else lines.push(nv); }
+  return lines;
+}
+function renderFrontmatter(lines) { return "---\n" + lines.join("\n") + "\n---\n\n"; }
+function updateMeta(text, changes) {
+  const sp = splitFrontmatter(text);
+  let fm = sp.fm || [];
+  for (const k of Object.keys(changes)) fm = setMeta(fm, k, changes[k]);
+  return renderFrontmatter(fm) + sp.body.replace(/^[\r\n]+/, "");
+}
+function newNoteText(title, subtitle, tags) {
+  const fm = [];
+  if (title) fm.push("title: " + JSON.stringify(title));
+  if (subtitle) fm.push("subtitle: " + JSON.stringify(subtitle));
+  fm.push("created: " + isoNow());
+  const tl = String(tags || "").split(",").map(t => t.trim().replace(/^#+/, "")).filter(Boolean);
+  if (tl.length) fm.push("tags: [" + tl.join(", ") + "]");
+  return renderFrontmatter(fm);
+}
+
+function formatEntry(ts, tag, text) {
+  if (tag === "CRITICAL") return "- `" + ts + "` **CRITICAL** ==" + text + "==\n";
+  if (tag === "FLAG") return "- `" + ts + "` **FLAG** " + text + "\n";
+  return "- `" + ts + "` " + text + "\n";
+}
+function appendLine(text, line) {
+  if (text && !text.endsWith("\n")) text += "\n";
+  return text + line;
+}
+function matchLine(raw) {
+  let m = ENTRY_RE.exec(raw);
+  if (m) {
+    const tag = m[2] || "";
+    let t = m[3];
+    if (tag === "CRITICAL" && t.length >= 4 && t.startsWith("==") && t.endsWith("==")) t = t.slice(2, -2);
+    return { ts: m[1], tag: tag, text: t };
+  }
+  m = SECTION_RE.exec(raw);
+  if (m) return { ts: "", tag: "SECTION", text: m[1] };
+  m = LEGACY_RE.exec(raw);
+  if (m) {
+    const tag = m[2] || "";
+    if (tag === "SESSION") return { ts: "", tag: "SECTION", text: m[3] };
+    return { ts: m[1], tag: tag, text: m[3] };
+  }
+  return null;
+}
+function parseNote(text) {
+  const sp = splitFrontmatter(text);
+  const meta = {
+    title: getMeta(sp.fm, "title"), subtitle: getMeta(sp.fm, "subtitle"),
+    created: getMeta(sp.fm, "created"),
+  };
+  const entries = [];
+  let n = 0;
+  for (const raw of sp.body.split("\n")) {
+    if (!raw.trim()) continue;
+    const d = matchLine(raw);
+    if (d) {
+      if (d.tag === "SECTION") d.n = 0; else d.n = ++n;
+      entries.push(d);
+    } else if (/^[ \t]/.test(raw) && entries.length && entries[entries.length - 1].tag !== "SECTION") {
+      entries[entries.length - 1].text += " " + raw.trim();
+    }
+  }
+  return { meta: meta, entries: entries };
+}
+// Change entry #n. want = "FLAG" | "CRITICAL" (toggles back to normal if already set) | "" (clear).
+function applyMark(text, n, want) {
+  const m = FM_RE.exec(text);
+  const head = m ? text.slice(0, m[0].length) : "";
+  const body = m ? text.slice(m[0].length) : text;
+  const lines = body.match(/[^\n]*\n|[^\n]+$/g) || [];
+  let count = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const d = matchLine(lines[i].replace(/\n$/, ""));
+    if (!d || d.tag === "SECTION") continue;
+    count++;
+    if (count === n) {
+      const old = d.tag;
+      const nw = (!want || old === want) ? "" : want;
+      lines[i] = formatEntry(d.ts, nw, d.text);
+      return { text: head + lines.join(""), old: old, nw: nw, entry: d };
+    }
+  }
+  return null;
+}
+function countEntries(entries) { return entries.filter(e => e.tag !== "SECTION").length; }
+//#endregion model
+
+/* ======================================================================
+   PDF writer (no libraries): Helvetica, WinAnsi, US Letter
+   ====================================================================== */
+//#region pdf
+const PDF_W_REG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const PDF_W_BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+// char -> [WinAnsi byte, regular width, bold width]
+const PDF_SPECIAL = {
+  "\u2018": [0x91, 222, 278], "\u2019": [0x92, 222, 278], "\u201c": [0x93, 333, 500], "\u201d": [0x94, 333, 500],
+  "\u2022": [0x95, 350, 350], "\u2013": [0x96, 556, 556], "\u2014": [0x97, 1000, 1000], "\u2026": [0x85, 1000, 1000],
+  "\u20ac": [0x80, 556, 556], "\u2122": [0x99, 1000, 1000]
+};
+const PDF_SYM = { 169: 737, 174: 737, 176: 400, 177: 584, 215: 584, 247: 584, 188: 834, 189: 834, 190: 834 };
+
+function pdfByte(ch) {
+  const c = ch.codePointAt(0);
+  if (c >= 32 && c <= 126) return c;
+  if (c >= 160 && c <= 255) return c;
+  const s = PDF_SPECIAL[ch];
+  if (s) return s[0];
+  return c === 9 ? 32 : 63;
+}
+function pdfCharW(ch, bold) {
+  const b = pdfByte(ch);
+  const tbl = bold ? PDF_W_BOLD : PDF_W_REG;
+  if (b >= 32 && b <= 126) return tbl[b - 32];
+  const s = PDF_SPECIAL[ch];
+  if (s) return bold ? s[2] : s[1];
+  const base = ch.normalize("NFD").charCodeAt(0);
+  if (base >= 32 && base <= 126) return tbl[base - 32];
+  return PDF_SYM[b] || 556;
+}
+function pdfWidth(str, size, bold) {
+  let w = 0;
+  for (const ch of str) w += pdfCharW(ch, bold);
+  return w * size / 1000;
+}
+function pdfText(str) {
+  let o = "";
+  for (const ch of str) {
+    const c = String.fromCharCode(pdfByte(ch));
+    o += (c === "(" || c === ")" || c === "\\") ? "\\" + c : c;
+  }
+  return o;
+}
+function pdfWrap(str, maxW, size, bold) {
+  maxW = maxW * 0.995;
+  const out = [];
+  let line = "", lw = 0;
+  const sw = pdfWidth(" ", size, bold);
+  for (const w of str.split(" ")) {
+    const ww = pdfWidth(w, size, bold);
+    if (line === "") {
+      if (ww <= maxW) { line = w; lw = ww; continue; }
+    } else if (lw + sw + ww <= maxW) {
+      line += " " + w; lw += sw + ww; continue;
+    } else {
+      out.push(line); line = ""; lw = 0;
+      if (ww <= maxW) { line = w; lw = ww; continue; }
+    }
+    for (const ch of w) {   // word longer than a line: break by character
+      const cw = pdfCharW(ch, bold) * size / 1000;
+      if (lw + cw > maxW && line) { out.push(line); line = ""; lw = 0; }
+      line += ch; lw += cw;
+    }
+  }
+  out.push(line);
+  return out;
+}
+function utf16Hex(s) {
+  let h = "FEFF";
+  for (let i = 0; i < s.length; i++) h += s.charCodeAt(i).toString(16).padStart(4, "0");
+  return "<" + h + ">";
+}
+
+function buildPdf(opts) {
+  const title = opts.title || "Notes", subtitle = opts.subtitle || "", entries = opts.entries || [];
+  const generated = opts.generated || nowStamp();
+  const PW = 612, PH = 792, M = 54, CW = PW - 2 * M, BOTTOM = 60, LINE = 14;
+  const NUMX = M, TSX = M + 36, TX = M + 128, TW = CW - 128;
+  const BLACK = [0, 0, 0], GRAY = [0.4, 0.4, 0.4], DGRAY = [0.267, 0.267, 0.267],
+    CRIT = [0.54, 0, 0], FLAGC = [0.54, 0.353, 0], BLUE = [0.102, 0.302, 0.561], RULE = [0.8, 0.8, 0.8], GRID = [0.867, 0.867, 0.867];
+  const pages = [];
+  let cur = null, y = 0;
+  const f = n => String(Math.round(n * 100) / 100);
+  const col = c => c.map(f).join(" ");
+  const newPage = () => { cur = []; pages.push(cur); y = PH - M; };
+  const txt = (x, yy, s, size, bold, c) =>
+    cur.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + col(c) + " rg " + f(x) + " " + f(yy) + " Td (" + pdfText(s) + ") Tj ET");
+  const hline = (x1, x2, yy, c, w) =>
+    cur.push(col(c) + " RG " + w + " w " + f(x1) + " " + f(yy) + " m " + f(x2) + " " + f(yy) + " l S");
+  const vline = (xx, y1, y2, c, w) =>
+    cur.push(col(c) + " RG " + w + " w " + f(xx) + " " + f(y1) + " m " + f(xx) + " " + f(y2) + " l S");
+  const center = (s, size, bold, c, lineH) => {
+    for (const ln of pdfWrap(s, CW, size, bold)) {
+      txt(M + (CW - pdfWidth(ln, size, bold)) / 2, y - size, ln, size, bold, c);
+      y -= lineH;
+    }
+  };
+
+  newPage();
+  center(title, 18, true, BLACK, 22);
+  if (subtitle) center(subtitle, 11, false, DGRAY, 14);
+  y -= 2;
+  txt(M, y - 9, "generated " + generated + " \u00b7 " + countEntries(entries) + " entries", 9, false, GRAY);
+  y -= 14 + 4;
+  hline(M, M + CW, y, RULE, 0.75);
+  y -= 12;
+
+  const critN = entries.filter(e => e.tag === "CRITICAL").length;
+  const flagN = entries.filter(e => e.tag === "FLAG").length;
+  if (critN || flagN) {
+    const cw = 108, x0 = (PW - 3 * cw) / 2, rh = 18;
+    cur.push("0.933 0.933 0.933 rg " + f(x0) + " " + f(y - rh) + " " + f(3 * cw) + " " + rh + " re f");
+    const heads = ["Critical", "Flagged", "Total"];
+    const vals = [String(critN), String(flagN), String(countEntries(entries))];
+    const vcols = [CRIT, FLAGC, BLACK];
+    for (let i = 0; i < 3; i++) {
+      const cx = x0 + i * cw;
+      txt(cx + (cw - pdfWidth(heads[i], 9, true)) / 2, y - rh + 6, heads[i], 9, true, BLACK);
+      txt(cx + (cw - pdfWidth(vals[i], 9, false)) / 2, y - 2 * rh + 6, vals[i], 9, false, vcols[i]);
+    }
+    cur.push(col(GRID) + " RG 0.5 w " + f(x0) + " " + f(y - 2 * rh) + " " + f(3 * cw) + " " + f(2 * rh) + " re S");
+    hline(x0, x0 + 3 * cw, y - rh, GRID, 0.5);
+    vline(x0 + cw, y, y - 2 * rh, GRID, 0.5);
+    vline(x0 + 2 * cw, y, y - 2 * rh, GRID, 0.5);
+    y -= 2 * rh + 14;
+  }
+
+  if (!entries.length) txt(M, y - 10, "No entries logged.", 10, false, BLACK);
+
+  for (const e of entries) {
+    if (e.tag === "SECTION") {
+      if (y - 60 < BOTTOM) newPage();
+      y -= 10;
+      for (const ln of pdfWrap(e.text, CW, 11, true)) { txt(M, y - 11, ln, 11, true, BLUE); y -= 14; }
+      hline(M, M + CW, y - 1, GRID, 0.5);
+      y -= 8;
+      continue;
+    }
+    const marked = e.tag === "CRITICAL" || e.tag === "FLAG";
+    const c = e.tag === "CRITICAL" ? CRIT : e.tag === "FLAG" ? FLAGC : BLACK;
+    const label = e.tag === "CRITICAL" ? "CRITICAL \u2014 " : e.tag === "FLAG" ? "FLAG \u2014 " : "";
+    const lines = pdfWrap(label + e.text, TW, 10, marked);
+    for (let i = 0; i < lines.length; i++) {
+      if (y - LINE < BOTTOM) newPage();
+      if (i === 0) {
+        txt(NUMX, y - 10, "#" + e.n, 9, false, GRAY);
+        txt(TSX, y - 10, e.ts, 9, false, marked ? c : GRAY);
+      }
+      txt(TX, y - 10, lines[i], 10, marked, c);
+      y -= LINE;
+    }
+    y -= 4;
+  }
+
+  pages.forEach((p, i) => {
+    cur = p;
+    txt(M, 36, title.length > 90 ? title.slice(0, 90) : title, 8, false, [0.533, 0.533, 0.533]);
+    const pn = "Page " + (i + 1);
+    txt(PW - M - pdfWidth(pn, 8, false), 36, pn, 8, false, [0.533, 0.533, 0.533]);
+  });
+
+  const objs = [];
+  const add = body => { objs.push(body); return objs.length; };
+  add("<< /Type /Catalog /Pages 2 0 R >>");
+  add("");  // Pages, filled below
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const d = new Date();
+  add("<< /Title " + utf16Hex(title) + " /Producer (notelog) /CreationDate (D:" +
+    d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds()) + ") >>");
+  const pageIds = [];
+  for (const p of pages) {
+    const content = p.join("\n");
+    const cid = add("<< /Length " + content.length + " >>\nstream\n" + content + "\nendstream");
+    pageIds.push(add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PW + " " + PH + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + cid + " 0 R >>"));
+  }
+  objs[1] = "<< /Type /Pages /Kids [" + pageIds.map(id => id + " 0 R").join(" ") + "] /Count " + pageIds.length + " >>";
+
+  let out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+  const offsets = [];
+  objs.forEach((b, i) => { offsets.push(out.length); out += (i + 1) + " 0 obj\n" + b + "\nendobj\n"; });
+  const xref = out.length;
+  out += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n";
+  for (const o of offsets) out += String(o).padStart(10, "0") + " 00000 n \n";
+  out += "trailer\n<< /Size " + (objs.length + 1) + " /Root 1 0 R /Info 5 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+  return bytes;
+}
+//#endregion pdf
+
+/* ======================================================================
+   Standalone HTML report
+   ====================================================================== */
+//#region report
+const REPORT_TEMPLATE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%%TITLE%%</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --text: #e6e9ef; --dim: #8891a0;
+    --border: #262b33; --critical: #ff4d4f; --critical-bg: #3a1214;
+    --flag: #f5b942; --flag-bg: #33280a; --section: #4fa8ff; --accent: #4fa8ff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 2rem; background: var(--bg); color: var(--text);
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  h1 { font-size: 1.5rem; margin: 0 0 0.25rem 0; }
+  .subtitle { font-size: 1rem; color: var(--dim); margin-bottom: 0.25rem; }
+  .meta { color: var(--dim); font-size: 0.85rem; margin-bottom: 1.5rem; }
+  .controls {
+    display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;
+    position: sticky; top: 0; background: var(--bg); padding: 0.75rem 0; z-index: 5;
+  }
+  input[type=text] {
+    flex: 1; min-width: 180px; background: var(--panel); border: 1px solid var(--border);
+    color: var(--text); padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem;
+  }
+  button {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 0.5rem 0.9rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem;
+  }
+  button.active { border-color: var(--accent); color: var(--accent); }
+  .entry {
+    border: 1px solid var(--border); border-left-width: 4px; border-radius: 6px;
+    padding: 0.6rem 0.9rem; margin-bottom: 0.5rem; background: var(--panel);
+    font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; line-height: 1.4;
+  }
+  .entry.critical { border-left-color: var(--critical); background: var(--critical-bg); }
+  .entry.flag { border-left-color: var(--flag); background: var(--flag-bg); }
+  .entry.section {
+    border-left-color: var(--section); background: transparent; border-color: transparent;
+    color: var(--section); font-weight: 700; font-size: 1rem; margin-top: 1rem;
+  }
+  .entry.plain { border-left-color: var(--border); }
+  .num { color: var(--dim); margin-right: 0.6rem; }
+  .ts { color: var(--dim); margin-right: 0.75rem; }
+  .tagpill {
+    display: inline-block; font-size: 0.7rem; font-weight: 700; padding: 0.1rem 0.4rem;
+    border-radius: 4px; margin-right: 0.5rem; vertical-align: middle;
+  }
+  .critical .tagpill { background: var(--critical); color: #fff; }
+  .flag .tagpill { background: var(--flag); color: #221a02; }
+  .count { color: var(--dim); font-size: 0.8rem; margin-bottom: 0.75rem; }
+  #empty { color: var(--dim); padding: 2rem 0; text-align: center; }
+  @media print {
+    body { background: #fff; color: #000; }
+    .controls { display: none; }
+    .entry { background: #fff; border-color: #ccc; }
+    .entry.critical { background: #fde8e8; }
+    .entry.flag { background: #fff4d6; }
+  }
+</style>
+</head>
+<body>
+  <h1>%%TITLE%%</h1>
+  %%SUBTITLE%%
+  <div class="meta">generated %%GENERATED%% &middot; %%COUNT%% entries</div>
+  <div class="controls">
+    <input type="text" id="search" placeholder="Search text...">
+    <button id="btn-all" class="active">All</button>
+    <button id="btn-critical">Critical only</button>
+    <button id="btn-flag">Flagged only</button>
+  </div>
+  <div class="count" id="count"></div>
+  <div id="entries"></div>
+  <div id="empty" style="display:none;">No matching entries.</div>
+
+<script>
+var DATA = %%DATA%%;
+var filterMode = "all";
+var searchTerm = "";
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function cls(tag) {
+  if (tag === "CRITICAL") return "critical";
+  if (tag === "FLAG") return "flag";
+  if (tag === "SECTION") return "section";
+  return "plain";
+}
+
+function render() {
+  var box = document.getElementById("entries");
+  box.innerHTML = "";
+  var shown = 0;
+  DATA.forEach(function (e) {
+    var isSection = e.tag === "SECTION";
+    if (filterMode === "critical" && e.tag !== "CRITICAL") return;
+    if (filterMode === "flag" && e.tag !== "FLAG") return;
+    if (searchTerm && e.text.toLowerCase().indexOf(searchTerm) === -1) return;
+    if (!isSection) shown++;
+    var div = document.createElement("div");
+    div.className = "entry " + cls(e.tag);
+    if (isSection) {
+      div.innerHTML = esc(e.text);
+    } else {
+      var pill = (e.tag === "CRITICAL" || e.tag === "FLAG") ? '<span class="tagpill">' + e.tag + "</span>" : "";
+      div.innerHTML = '<span class="num">#' + Number(e.n) + '</span><span class="ts">[' + esc(e.ts) + "]</span>" + pill + esc(e.text);
+    }
+    box.appendChild(div);
+  });
+  document.getElementById("count").textContent = shown + " shown";
+  document.getElementById("empty").style.display = shown === 0 ? "block" : "none";
+}
+
+document.getElementById("search").addEventListener("input", function (ev) {
+  searchTerm = ev.target.value.toLowerCase();
+  render();
+});
+
+["all", "critical", "flag"].forEach(function (mode) {
+  document.getElementById("btn-" + mode).addEventListener("click", function () {
+    filterMode = mode;
+    document.querySelectorAll(".controls button").forEach(function (b) { b.classList.remove("active"); });
+    document.getElementById("btn-" + mode).classList.add("active");
+    render();
+  });
+});
+
+render();
+<\/script>
+</body>
+</html>
+`;
+
+function escHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function buildReportHtml(parsed, title) {
+  const values = {
+    TITLE: escHtml(title),
+    SUBTITLE: parsed.meta.subtitle ? '<div class="subtitle">' + escHtml(parsed.meta.subtitle) + "</div>" : "",
+    GENERATED: nowStamp(),
+    COUNT: String(countEntries(parsed.entries)),
+    // "<" escaped so note text can never close the script tag
+    DATA: JSON.stringify(parsed.entries).replace(/</g, "\\u003c")
+  };
+  return REPORT_TEMPLATE.replace(/%%(\w+)%%/g, (m, k) => (k in values ? values[k] : m));
+}
+//#endregion report
+
+/* ======================================================================
+   App
+   ====================================================================== */
+const $ = id => document.getElementById(id);
+const HAS_FSA = typeof window.showSaveFilePicker === "function" && typeof window.showOpenFilePicker === "function";
+const FILE_TYPES = [{ description: "Markdown note", accept: { "text/markdown": [".md", ".markdown"], "text/plain": [".txt"] } }];
+
+const state = {
+  id: null, text: "", parsed: null, handle: null, fileName: "", fileModified: 0,
+  version: 0, savedVersion: 0, perm: "none", writing: false, writeAgain: false,
+  syncing: false, asking: false, conflict: false, error: "", idbError: "", lastSaved: null, timer: null
+};
+let filterMode = "all", searchTerm = "", firstDraw = true, warnOnClose = true;
+
+/* ---------- small UI helpers ---------- */
+let toastTimer = null;
+function toast(msg, kind) {
+  const t = $("toast");
+  t.textContent = msg; t.className = kind || ""; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 3200);
+}
+function download(name, parts, type) {
+  const url = URL.createObjectURL(new Blob(parts, { type: type }));
+  const a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+function displayTitle() {
+  if (!state.parsed) return "";
+  return state.parsed.meta.title || stem(state.fileName);
+}
+function newId() {
+  try { if (crypto.randomUUID) return crypto.randomUUID(); } catch (e) { /* fall through */ }
+  return Date.now().toString(36) + Math.random().toString(16).slice(2);
+}
+
+/* ---------- IndexedDB ---------- */
+let dbPromise = null;
+function openDB() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error("IndexedDB is not available")); return; }
+    const req = indexedDB.open("notelog", 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore("notes", { keyPath: "id" });
+      req.result.createObjectStore("kv");
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return dbPromise;
+}
+function tx(store, mode, fn) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const t = db.transaction(store, mode);
+    let result;
+    const r = fn(t.objectStore(store));
+    if (r) r.onsuccess = () => { result = r.result; };
+    t.oncomplete = () => resolve(result);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  }));
+}
+const dbGetAll = () => tx("notes", "readonly", s => s.getAll());
+const dbGet = id => tx("notes", "readonly", s => s.get(id));
+const dbPut = rec => tx("notes", "readwrite", s => s.put(rec));
+const dbDelete = id => tx("notes", "readwrite", s => s.delete(id));
+const kvGet = k => tx("kv", "readonly", s => s.get(k));
+const kvSet = (k, v) => tx("kv", "readwrite", s => s.put(v, k));
+
+let persistChain = Promise.resolve();
+function persistLocal() {
+  if (!state.id) return persistChain;
+  const rec = {
+    id: state.id, text: state.text, handle: state.handle, fileName: state.fileName,
+    fileModified: state.fileModified, dirty: state.version > state.savedVersion, updated: Date.now()
+  };
+  persistChain = persistChain.then(async () => {
+    try { await dbPut(rec); state.idbError = ""; }
+    catch (e) {
+      let err = e;
+      if (rec.handle) {   // some browsers can't store file handles; keep the text anyway
+        try { await dbPut(Object.assign({}, rec, { handle: null })); state.idbError = ""; err = null; } catch (e2) { err = e2; }
+      }
+      if (err) state.idbError = (err && err.message) || String(err);
+    }
+    updateStatus();
+  });
+  return persistChain;
+}
+
+/* ---------- file permission helpers ---------- */
+async function queryPerm(h) { try { return await h.queryPermission({ mode: "readwrite" }); } catch (e) { return "denied"; } }
+async function requestPerm(h) { try { return await h.requestPermission({ mode: "readwrite" }); } catch (e) { return "denied"; } }
+
+/* ---------- dialogs ---------- */
+let choiceResolve = null;
+function askChoice(opts) {
+  return new Promise(resolve => {
+    $("ch-title").textContent = opts.title;
+    $("ch-body").textContent = opts.body;
+    const box = $("ch-buttons");
+    box.textContent = "";
+    const done = v => { $("choice").hidden = true; choiceResolve = null; resolve(v); };
+    opts.buttons.forEach(b => {
+      const el = document.createElement("button");
+      el.textContent = b.label;
+      if (b.primary) el.className = "primary";
+      if (b.danger) el.className = "danger";
+      el.addEventListener("click", () => done(b.value));
+      box.appendChild(el);
+    });
+    choiceResolve = done;
+    $("choice").hidden = false;
+    box.firstChild.focus();
+  });
+}
+function openModal() {
+  const blocking = !state.id;
+  $("dlg-close").hidden = blocking;
+  $("sec-current").hidden = !state.id;
+  $("c-reconnect").hidden = !(state.handle && state.perm !== "granted");
+  $("s-warn").checked = warnOnClose;
+  $("n-create-file").hidden = !HAS_FSA;
+  $("o-file").textContent = HAS_FSA ? "Open a note file..." : "Open a note file (read into browser storage)...";
+  $("modal").hidden = false;
+  refreshStored();
+  $("n-title").focus();
+}
+function closeModal() {
+  if (!state.id) return;
+  $("modal").hidden = true;
+  $("compose").focus();
+}
+async function refreshStored() {
+  const box = $("stored");
+  let recs = [];
+  try { recs = await dbGetAll(); } catch (e) { box.innerHTML = '<div class="none">Browser storage is not available here.</div>'; return; }
+  recs.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  if (!recs.length) { box.innerHTML = '<div class="none">Nothing saved yet.</div>'; return; }
+  box.textContent = "";
+  for (const r of recs) {
+    const p = parseNote(r.text || "");
+    const row = document.createElement("div");
+    row.className = "stored" + (r.id === state.id ? " current" : "");
+    const info = document.createElement("div");
+    const nm = document.createElement("div");
+    nm.className = "name";
+    nm.textContent = (p.meta.title || stem(r.fileName) || "Untitled note") + (r.id === state.id ? " (open)" : "");
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = [r.fileName || "browser storage only", countEntries(p.entries) + " entries",
+      new Date(r.updated || 0).toLocaleString(), r.dirty ? "changes not saved to file" : ""].filter(Boolean).join(" \u00b7 ");
+    info.appendChild(nm); info.appendChild(sub);
+    const btns = document.createElement("div");
+    btns.className = "row";
+    const open = document.createElement("button");
+    open.textContent = "Open"; open.dataset.act = "open"; open.dataset.id = r.id;
+    const rm = document.createElement("button");
+    rm.textContent = "Remove"; rm.className = "danger"; rm.dataset.act = "remove"; rm.dataset.id = r.id;
+    btns.appendChild(open); btns.appendChild(rm);
+    row.appendChild(info); row.appendChild(btns);
+    box.appendChild(row);
+  }
+}
+
+/* ---------- rendering ---------- */
+const cls = tag => tag === "CRITICAL" ? "critical" : tag === "FLAG" ? "flag" : tag === "SECTION" ? "section" : "plain";
+
+function row(e) {
+  if (e.tag === "SECTION") return '<div class="entry section">' + esc(e.text) + "</div>";
+  const n = Number(e.n);
+  const pill = (e.tag === "CRITICAL" || e.tag === "FLAG") ? '<span class="tagpill">' + e.tag + "</span>" : "";
+  const acts = '<span class="acts">' +
+    '<button data-n="' + n + '" data-tag="FLAG" class="' + (e.tag === "FLAG" ? "on" : "") + '">Flag</button>' +
+    '<button data-n="' + n + '" data-tag="CRITICAL" class="' + (e.tag === "CRITICAL" ? "on" : "") + '">Crit</button></span>';
+  return '<div class="entry ' + cls(e.tag) + '"><span class="num">#' + n + "</span>" +
+    '<span class="ts">' + esc(e.ts) + '</span><span class="text">' + pill + esc(e.text) + "</span>" + acts + "</div>";
+}
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+function draw() {
+  const list = $("list");
+  $("compose").disabled = !state.id;
+  ["b-add", "b-flag", "b-crit", "b-sec", "btn-save", "x-pdf", "x-html", "x-md"].forEach(id => { $(id).disabled = !state.id; });
+  if (!state.id || !state.parsed) {
+    list.innerHTML = '<div id="empty">No note open.</div>';
+    $("title").value = ""; $("subtitle").value = ""; $("counts").textContent = "";
+    document.title = "Notes";
+    updateStatus();
+    return;
+  }
+  const entries = state.parsed.entries;
+  const stick = firstDraw || list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+  if (document.activeElement !== $("title")) $("title").value = displayTitle();
+  if (document.activeElement !== $("subtitle")) $("subtitle").value = state.parsed.meta.subtitle;
+  document.title = displayTitle() || "Notes";
+  const crit = entries.filter(e => e.tag === "CRITICAL").length;
+  const flag = entries.filter(e => e.tag === "FLAG").length;
+  $("counts").textContent = countEntries(entries) + " entries" + (crit ? " \u00b7 " + crit + " critical" : "") + (flag ? " \u00b7 " + flag + " flagged" : "");
+  let html = "";
+  entries.forEach(e => {
+    if (filterMode === "critical" && e.tag !== "CRITICAL") return;
+    if (filterMode === "flag" && e.tag !== "FLAG") return;
+    if (searchTerm && !e.text.toLowerCase().includes(searchTerm)) return;
+    html += row(e);
+  });
+  list.innerHTML = html || '<div id="empty">No matching entries.</div>';
+  if (stick) list.scrollTop = list.scrollHeight;
+  firstDraw = false;
+  updateStatus();
+}
+
+function updateStatus() {
+  const b = $("savestate");
+  b.removeAttribute("data-action");
+  let text = "", kind = "", action = "";
+  if (!state.id) { b.textContent = ""; b.className = ""; b.hidden = true; return; }
+  b.hidden = false;
+  const unsaved = state.version > state.savedVersion;
+  const t = state.lastSaved ? " " + state.lastSaved.toLocaleTimeString([], { hour12: false }) : "";
+  if (state.handle) {
+    if (state.perm === "unknown") { text = "Checking file..."; }
+    else if (state.perm !== "granted") { text = "File not connected. Click to reconnect"; kind = "warn"; action = "reconnect"; }
+    else if (state.conflict) { text = "File changed on disk. Click to resolve"; kind = "bad"; action = "resolve"; }
+    else if (state.error) { text = "Save failed: " + state.error; kind = "bad"; action = "save"; }
+    else if (unsaved) { text = "Saving to " + state.fileName + "..."; kind = "warn"; action = "save"; }
+    else { text = "Saved to " + state.fileName + t; kind = "ok"; }
+  } else if (state.idbError) {
+    text = "Not stored anywhere (" + state.idbError + "). Use Save"; kind = "bad"; action = "save";
+  } else if (unsaved) {
+    text = "Browser storage only. Not saved to a file"; kind = "warn"; action = "save";
+  } else {
+    text = "Browser storage only" + (state.lastSaved ? ". Last download" + t : ""); kind = "ok"; action = "save";
+  }
+  b.textContent = text;
+  b.className = kind + (action ? " clickable" : "");
+  if (action) b.dataset.action = action;
+}
+
+/* ---------- mutations ---------- */
+function commit(text) {
+  state.text = text;
+  state.version++;
+  state.parsed = parseNote(text);
+  draw();
+  persistLocal();
+  scheduleFileWrite();
+}
+function addEntry(tag, text) {
+  commit(appendLine(state.text, formatEntry(nowStamp(), tag, text)));
+  $("list").scrollTop = $("list").scrollHeight;
+}
+function addSection(name) {
+  commit(appendLine(state.text, "\n## " + name + "\n\n"));
+  $("list").scrollTop = $("list").scrollHeight;
+}
+function markEntries(nums, want) {
+  const msgs = [];
+  for (const n of nums) {
+    const r = applyMark(state.text, n, want);
+    if (!r) { msgs.push("No entry #" + n); continue; }
+    commit(r.text);
+    msgs.push("#" + n + " is now " + (r.nw || "normal"));
+  }
+  if (msgs.length) toast(msgs.join(" \u00b7 "));
+}
+
+/* ---------- file writing / syncing ---------- */
+function scheduleFileWrite() {
+  if (!state.handle) return;
+  clearTimeout(state.timer);
+  state.timer = setTimeout(() => { writeFile(false); }, 300);
+}
+async function writeFile(interactive) {
+  if (!state.handle || !state.id) return false;
+  if (state.writing) { state.writeAgain = true; return false; }
+  state.writing = true;
+  state.error = "";
+  let ok = false, needSync = false;
+  try {
+    let perm = await queryPerm(state.handle);
+    if (perm !== "granted" && interactive) perm = await requestPerm(state.handle);
+    state.perm = perm;
+    if (perm === "granted") {
+      const f = await state.handle.getFile();
+      if (state.fileModified && f.lastModified !== state.fileModified) {
+        state.conflict = true; needSync = true;
+      } else {
+        const v = state.version, text = state.text;
+        const w = await state.handle.createWritable();
+        await w.write(text);
+        await w.close();
+        const f2 = await state.handle.getFile();
+        state.fileModified = f2.lastModified;
+        state.savedVersion = Math.max(state.savedVersion, v);
+        state.lastSaved = new Date();
+        state.conflict = false;
+        ok = true;
+        persistLocal();
+      }
+    }
+  } catch (err) {
+    state.error = (err && err.message) ? err.message : String(err);
+  } finally {
+    state.writing = false;
+  }
+  updateStatus();
+  if (needSync) syncWithFile(interactive);
+  if (state.writeAgain) {
+    state.writeAgain = false;
+    if (state.version > state.savedVersion) scheduleFileWrite();
+  }
+  return ok;
+}
+function adoptText(ftext, modified) {
+  state.text = ftext;
+  state.version++;
+  state.savedVersion = state.version;
+  state.fileModified = modified;
+  state.conflict = false;
+  state.error = "";
+  state.parsed = parseNote(ftext);
+  draw();
+  persistLocal();
+}
+// Compare the linked file with what we hold; reload it, or ask what to do when both changed.
+async function syncWithFile(interactive) {
+  const h = state.handle;
+  if (!h || state.syncing) return;
+  state.syncing = true;
+  try {
+    let perm = await queryPerm(h);
+    if (perm !== "granted" && interactive) perm = await requestPerm(h);
+    state.perm = perm;
+    if (perm !== "granted") return;
+    let file;
+    try { file = await h.getFile(); }
+    catch (e) { state.error = "Can't read " + state.fileName + ": " + e.message; return; }
+    state.error = "";
+    const unsaved = state.version > state.savedVersion;
+    if (state.fileModified && file.lastModified === state.fileModified) {
+      if (unsaved) scheduleFileWrite();
+      return;
+    }
+    const ftext = normalizeText(await file.text());
+    if (ftext === state.text) {
+      state.fileModified = file.lastModified; state.savedVersion = state.version; state.conflict = false;
+      persistLocal();
+      return;
+    }
+    if (!unsaved) {
+      const hadBaseline = state.fileModified !== 0;
+      adoptText(ftext, file.lastModified);
+      if (hadBaseline) toast("Loaded the latest version from " + state.fileName);
+      return;
+    }
+    state.conflict = true;
+    updateStatus();
+    if (state.asking) return;
+    state.asking = true;
+    const choice = await askChoice({
+      title: "File changed on disk",
+      body: "\u201c" + state.fileName + "\u201d was changed outside this page, and this note has changes that aren't saved to it yet.",
+      buttons: [
+        { label: "Keep my version", value: "mine", primary: true },
+        { label: "Use the file's version", value: "file", danger: true },
+        { label: "Decide later", value: null }
+      ]
+    });
+    state.asking = false;
+    if (choice === "mine") { state.fileModified = file.lastModified; state.conflict = false; scheduleFileWrite(); }
+    else if (choice === "file") { adoptText(ftext, file.lastModified); }
+  } finally {
+    state.syncing = false;
+    updateStatus();
+  }
+}
+async function flush() {
+  clearTimeout(state.timer);
+  if (state.handle && state.perm === "granted" && state.version > state.savedVersion) await writeFile(false);
+  await persistChain;
+}
+
+/* ---------- opening / creating notes ---------- */
+function setCurrent(r) {
+  clearTimeout(state.timer);
+  Object.assign(state, {
+    id: r.id, text: r.text, handle: r.handle || null, fileName: r.fileName || "", fileModified: r.fileModified || 0,
+    version: 1, savedVersion: r.dirty ? 0 : 1, perm: r.handle ? "unknown" : "none",
+    writing: false, writeAgain: false, conflict: false, error: "", lastSaved: null
+  });
+  state.parsed = parseNote(state.text);
+  firstDraw = true;
+  draw();
+  kvSet("last", r.id).catch(() => {});
+}
+async function openRecord(rec, interactive) {
+  setCurrent(rec);
+  if (state.handle) await syncWithFile(interactive);
+  draw();
+}
+async function pickSave(suggestedBase) {
+  try {
+    return await window.showSaveFilePicker({
+      suggestedName: (safeFilename(suggestedBase) || "notes") + ".md", types: FILE_TYPES
+    });
+  } catch (e) {
+    if (e && e.name !== "AbortError") toast("Couldn't open the file picker: " + e.message, "bad");
+    return null;
+  }
+}
+async function createNote(pickLocation) {
+  const title = cleanLine($("n-title").value, 200);
+  const subtitle = cleanLine($("n-subtitle").value, 200);
+  const text = newNoteText(title, subtitle, $("n-tags").value);
+  let handle = null;
+  if (pickLocation) {
+    handle = await pickSave(title || "Log " + nowStamp().slice(0, 10));
+    if (!handle) return;
+  }
+  await flush();
+  await openRecord({ id: newId(), text: text, handle: handle, fileName: handle ? handle.name : "", fileModified: 0, dirty: !!handle }, false);
+  if (handle) { state.perm = "granted"; await persistLocal(); await writeFile(true); }
+  else await persistLocal();
+  $("n-title").value = ""; $("n-subtitle").value = ""; $("n-tags").value = "";
+  closeModal();
+}
+async function openFromPicker() {
+  if (!HAS_FSA) { $("o-fallback").click(); return; }
+  let handle;
+  try {
+    [handle] = await window.showOpenFilePicker({ types: FILE_TYPES });
+  } catch (e) {
+    if (e && e.name !== "AbortError") toast("Couldn't open the file picker: " + e.message, "bad");
+    return;
+  }
+  await requestPerm(handle);
+  let existing = null;
+  try {
+    for (const r of await dbGetAll()) {
+      if (r.handle) { try { if (await r.handle.isSameEntry(handle)) { existing = r; break; } } catch (e) { /* ignore */ } }
+    }
+  } catch (e) { /* storage unavailable */ }
+  await flush();
+  if (existing) {
+    existing.handle = handle;
+    await openRecord(existing, true);
+  } else {
+    let file;
+    try { file = await handle.getFile(); } catch (e) { toast("Couldn't read the file: " + e.message, "bad"); return; }
+    const text = normalizeText(await file.text());
+    await openRecord({ id: newId(), text: text, handle: handle, fileName: handle.name, fileModified: file.lastModified, dirty: false }, false);
+    await persistLocal();
+  }
+  closeModal();
+}
+async function openFromInput(file) {
+  if (!file) return;
+  const text = normalizeText(await file.text());
+  await flush();
+  await openRecord({ id: newId(), text: text, handle: null, fileName: file.name, fileModified: 0, dirty: false }, false);
+  await persistLocal();
+  closeModal();
+}
+async function saveAs() {
+  if (!state.id) return;
+  if (!HAS_FSA) { downloadNote(true); return; }
+  const h = await pickSave(displayTitle() || "notes");
+  if (!h) return;
+  state.handle = h; state.fileName = h.name; state.fileModified = 0; state.perm = "granted"; state.conflict = false;
+  state.version++;
+  await persistLocal();
+  const ok = await writeFile(true);
+  if (ok) toast("Saved to " + h.name, "ok");
+}
+async function saveNow() {
+  if (!state.id) return;
+  if (!state.handle) { if (HAS_FSA) await saveAs(); else downloadNote(true); return; }
+  clearTimeout(state.timer);
+  const ok = await writeFile(true);
+  if (ok) toast("Saved to " + state.fileName, "ok");
+}
+function exportName(ext) { return (safeFilename(displayTitle()) || "notes") + ext; }
+function downloadNote(markSaved) {
+  download(exportName(".md"), [state.text], "text/markdown");
+  if (markSaved) { state.savedVersion = state.version; state.lastSaved = new Date(); persistLocal(); updateStatus(); }
+}
+function exportPdf() {
+  const bytes = buildPdf({ title: displayTitle() || "Notes", subtitle: state.parsed.meta.subtitle, entries: state.parsed.entries });
+  download(exportName(".pdf"), [bytes], "application/pdf");
+}
+function exportHtml() {
+  download(exportName(".html"), [buildReportHtml(state.parsed, displayTitle() || "Notes")], "text/html");
+}
+async function removeNote(id) {
+  const isCurrent = id === state.id;
+  const unsaved = isCurrent && state.version > state.savedVersion;
+  const choice = await askChoice({
+    title: "Remove from browser storage?",
+    body: "This deletes the browser's copy only. A linked file on disk is not touched." +
+      (unsaved ? " This note has changes that aren't saved to a file and they will be lost." : ""),
+    buttons: [{ label: "Remove", value: "yes", danger: true }, { label: "Cancel", value: null, primary: true }]
+  });
+  if (choice !== "yes") return;
+  if (isCurrent) { clearTimeout(state.timer); }
+  try { await persistChain; await dbDelete(id); } catch (e) { toast("Couldn't remove it: " + e.message, "bad"); return; }
+  if (isCurrent) {
+    Object.assign(state, { id: null, text: "", parsed: null, handle: null, fileName: "", fileModified: 0, version: 0, savedVersion: 0, perm: "none", conflict: false, error: "" });
+    kvSet("last", null).catch(() => {});
+    draw();
+    openModal();
+  } else {
+    refreshStored();
+  }
+}
+
+/* ---------- entry box + commands ---------- */
+function parseMarkArgs(cmd, arg) {
+  const tokens = arg.split(/\s+/).filter(Boolean);
+  const nums = tokens.filter(t => /^\d+$/.test(t)).map(Number);
+  const words = tokens.filter(t => !/^\d+$/.test(t)).map(t => t.toLowerCase());
+  let want;
+  if (cmd === "rcrit") want = "CRITICAL";
+  else if (cmd === "rflag") want = "FLAG";
+  else if (!words.length || ["crit", "critical", "c"].includes(words[0])) want = "CRITICAL";
+  else if (["flag", "f"].includes(words[0])) want = "FLAG";
+  else if (["none", "clear", "normal", "n"].includes(words[0])) want = "";
+  else return { error: "Unknown mark '" + words[0] + "' (use crit, flag or none)" };
+  if (!nums.length) return { error: "Usage: /" + cmd + " <n> [<n> ...]" + (cmd === "mark" ? " [crit|flag|none]" : "") };
+  return { nums: nums, want: want };
+}
+function command(raw) {
+  const m = /^\/(\S*)\s*(.*)$/.exec(raw);
+  const cmd = m[1].toLowerCase(), arg = m[2].trim();
+  switch (cmd) {
+    case "flag": case "critical": case "crit":
+      if (!arg) { toast("Usage: /" + cmd + " <text>", "bad"); return false; }
+      addEntry(cmd === "flag" ? "FLAG" : "CRITICAL", arg); return true;
+    case "section": case "session":
+      if (!arg) { toast("Usage: /section <name>", "bad"); return false; }
+      addSection(arg); return true;
+    case "title":
+      if (!arg) { toast("Usage: /title <text>", "bad"); return false; }
+      commit(updateMeta(state.text, { title: arg.slice(0, 200) })); toast("Title set"); return true;
+    case "subtitle":
+      commit(updateMeta(state.text, { subtitle: arg.slice(0, 200) })); toast(arg ? "Subtitle set" : "Subtitle cleared"); return true;
+    case "mark": case "rcrit": case "rflag": {
+      const r = parseMarkArgs(cmd, arg);
+      if (r.error) { toast(r.error, "bad"); return false; }
+      markEntries(r.nums, r.want); return true;
+    }
+    case "save": saveNow(); return true;
+    case "pdf": exportPdf(); return true;
+    case "html": exportHtml(); return true;
+    case "md": downloadNote(!state.handle); return true;
+    case "notes": openModal(); return true;
+    case "help": $("help").hidden = false; return true;
+    default: toast("Unknown command: /" + cmd + "  (type /help)", "bad"); return false;
+  }
+}
+function submit(tag) {
+  if (!state.id) { openModal(); return; }
+  const raw = cleanLine($("compose").value);
+  if (!raw) return;
+  let ok = true;
+  if (raw.startsWith("//")) addEntry(tag, raw.slice(1));
+  else if (raw.startsWith("/")) ok = command(raw);
+  else addEntry(tag, raw);
+  if (ok) $("compose").value = "";
+}
+function submitSection() {
+  if (!state.id) { openModal(); return; }
+  const name = cleanLine($("compose").value, 200);
+  if (!name) return;
+  addSection(name);
+  $("compose").value = "";
+}
+
+/* ---------- wiring ---------- */
+$("compose").addEventListener("keydown", ev => {
+  if (ev.key !== "Enter" || ev.isComposing) return;
+  ev.preventDefault();
+  submit(ev.ctrlKey || ev.metaKey ? "CRITICAL" : ev.shiftKey ? "FLAG" : "");
+});
+$("b-add").addEventListener("click", () => submit(""));
+$("b-flag").addEventListener("click", () => submit("FLAG"));
+$("b-crit").addEventListener("click", () => submit("CRITICAL"));
+$("b-sec").addEventListener("click", submitSection);
+
+$("list").addEventListener("click", ev => {
+  const b = ev.target.closest(".acts button");
+  if (b) markEntries([Number(b.dataset.n)], b.dataset.tag);
+});
+$("title").addEventListener("change", () => {
+  if (!state.id) return;
+  commit(updateMeta(state.text, { title: cleanLine($("title").value, 200) }));
+});
+$("subtitle").addEventListener("change", () => {
+  if (!state.id) return;
+  commit(updateMeta(state.text, { subtitle: cleanLine($("subtitle").value, 200) }));
+});
+["title", "subtitle"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") ev.target.blur(); }));
+
+$("search").addEventListener("input", ev => { searchTerm = ev.target.value.toLowerCase(); if (state.id) draw(); });
+["all", "critical", "flag"].forEach(mode => {
+  $("btn-" + mode).addEventListener("click", () => {
+    filterMode = mode;
+    ["all", "critical", "flag"].forEach(m => $("btn-" + m).classList.toggle("active", m === mode));
+    if (state.id) draw();
+  });
+});
+
+$("btn-save").addEventListener("click", saveNow);
+$("savestate").addEventListener("click", async ev => {
+  const a = ev.currentTarget.dataset.action;
+  if (a === "reconnect" || a === "resolve") { await syncWithFile(true); if (state.perm === "granted") scheduleFileWrite(); }
+  else if (a === "save") saveNow();
+});
+$("x-pdf").addEventListener("click", exportPdf);
+$("x-html").addEventListener("click", exportHtml);
+$("x-md").addEventListener("click", () => downloadNote(!state.handle));
+$("btn-notes").addEventListener("click", openModal);
+$("btn-help").addEventListener("click", () => { $("help").hidden = false; $("help-close").focus(); });
+$("help-close").addEventListener("click", () => { $("help").hidden = true; });
+$("dlg-close").addEventListener("click", closeModal);
+
+$("n-create-file").addEventListener("click", () => createNote(true));
+$("n-create-local").addEventListener("click", () => createNote(false));
+$("o-file").addEventListener("click", openFromPicker);
+$("o-fallback").addEventListener("change", ev => { openFromInput(ev.target.files[0]); ev.target.value = ""; });
+$("c-saveas").addEventListener("click", saveAs);
+$("c-reconnect").addEventListener("click", async () => { await syncWithFile(true); if (state.perm === "granted") { scheduleFileWrite(); closeModal(); } });
+$("c-remove").addEventListener("click", () => removeNote(state.id));
+$("s-warn").addEventListener("change", ev => { warnOnClose = ev.target.checked; kvSet("warn", warnOnClose).catch(() => {}); });
+$("stored").addEventListener("click", async ev => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  if (b.dataset.act === "remove") { removeNote(b.dataset.id); return; }
+  if (b.dataset.act === "open") {
+    if (b.dataset.id === state.id) { closeModal(); return; }
+    let rec;
+    try { rec = await dbGet(b.dataset.id); } catch (e) { toast("Couldn't open it: " + e.message, "bad"); return; }
+    if (!rec) return;
+    await flush();
+    await openRecord(rec, true);
+    closeModal();
+  }
+});
+
+document.addEventListener("keydown", ev => {
+  const open = ["choice", "help", "modal"].map($).find(el => !el.hidden);
+  if (!open) return;
+  if (ev.key === "Escape") {
+    ev.preventDefault();
+    if (open.id === "choice") { if (choiceResolve) choiceResolve(null); }
+    else if (open.id === "help") open.hidden = true;
+    else closeModal();
+  } else if (ev.key === "Tab") {   // keep focus inside the open dialog
+    const f = [...open.querySelectorAll("button, input, [href]")].filter(el => !el.hidden && !el.disabled && el.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); }
+    else if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); }
+    else if (!open.contains(document.activeElement)) { ev.preventDefault(); first.focus(); }
+  }
+});
+
+window.addEventListener("beforeunload", ev => {
+  if (warnOnClose && state.id && state.version > state.savedVersion) { ev.preventDefault(); ev.returnValue = ""; }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    if (state.handle && state.perm === "granted" && state.version > state.savedVersion) { clearTimeout(state.timer); writeFile(false); }
+  }
+});
+let lastFocusCheck = 0;
+window.addEventListener("focus", () => {
+  const now = Date.now();
+  if (state.handle && state.perm === "granted" && now - lastFocusCheck > 1000) { lastFocusCheck = now; syncWithFile(false); }
+});
+
+function tickClock() {
+  const d = new Date();
+  $("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+(async function init() {
+  draw();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* ignore */ }
+  let rec = null;
+  try {
+    warnOnClose = (await kvGet("warn")) !== false;
+    const last = await kvGet("last");
+    if (last) rec = await dbGet(last);
+  } catch (e) {
+    toast("Browser storage isn't available. Use Save to keep your notes.", "bad");
+  }
+  if (rec) await openRecord(rec, false);
+  else openModal();
+})();
+</script>
+</body>
+</html>
