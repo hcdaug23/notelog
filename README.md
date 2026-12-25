@@ -2,10 +2,13 @@
 
 A fast, timestamped note logger for the terminal and the browser. Type a line, press Enter, and it's saved with a timestamp and an entry number. Built for logging radio traffic, but works for anything narrative: shift logs, meeting notes, field notes, incident timelines.
 
-Notes are plain Markdown files. Everything runs locally with no network access.
+Notes are plain Markdown files. Everything runs locally with no network access. 
 
 <img width="1232" height="374" alt="cli ss" src="https://github.com/user-attachments/assets/48addff6-7214-4af1-9565-f41e4879ef08" />
 Notelog CLI
+
+<img width="2854" height="1352" alt="notelog web screenshot" src="https://github.com/user-attachments/assets/f366bb78-91ea-4b77-91e3-c1314b1ed165" />
+Notelog web client
 
 ## Features
 
@@ -18,10 +21,13 @@ Notelog CLI
 - Each write is appended and closed immediately, so a crash or closed terminal doesn't lose entries
 - Reads logs from the earlier `radiolog.py` format
 
-<img width="2854" height="1352" alt="notelog web screenshot" src="https://github.com/user-attachments/assets/f366bb78-91ea-4b77-91e3-c1314b1ed165" />
-Notelog web client
+## Standalone Browser App (notelog.html)
+For offline use, easy access, or in restrictive technical environments (cannot run python code), I've created a fully static HTML page that retains most functionality of the original Notelog app. This version is ran solely in the browser and retains 100% of your data locally on your machine. The page can interact with your locally stored notes files in real time and leverages IndexedDB to pick up where you left off if your page refreshes or browser closes. If not saved to disk, notes are saved in the browser's storage. Includes many of the same features as the Python program, minus CLI availability. 
 
-## Install
+### Installing Standalone Browser App
+If you'd like to use Notelog.html, it's as simple as downloading the file from this repo and opening it in your browser. There is an option to open a previous file either from disk or from the browser storage, or choose a location on disk to save to. More to come in Wiki Page soon.
+
+## Install (Primary Python app)
 
 Requires Python 3.8 or newer (developed and tested on 3.12).
 
@@ -179,4 +185,7 @@ The executable is `dist/notelog.exe`. It runs standalone and writes notes to the
 - Entries are single lines
 - PDF export uses built-in fonts, so characters outside Western European alphabets won't render in the PDF (the HTML export handles them)
 - Colored terminal output needs a modern terminal (Windows Terminal, PowerShell on Windows 10+, or any standard Unix terminal)
-- The browser interface serves one note per run
+- The browser interface serves one note per run; Notelog.html has a switcher interface
+- Notelog.html: Please save often, as I am still vetting this code; browser/computer crashes, page refreshes, etc. could *potentially* lead to data loss, use at your own discretion.
+
+Transparency disclosure: This program was written by Claude Code, however the developer is actively working to vet the code and assure this program confines to programming and security best-practices.
